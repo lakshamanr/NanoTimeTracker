@@ -82,5 +82,101 @@ namespace NanoTimeTracker.Properties {
                 this["HideExitTaskInProgressWarning"] = value;
             }
         }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("8.0")]
+        public double DailyWorkLimitHours {
+            get {
+                return ((double)(this["DailyWorkLimitHours"]));
+            }
+            set {
+                this["DailyWorkLimitHours"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool EnableWorkLimitNotifications {
+            get {
+                return ((bool)(this["EnableWorkLimitNotifications"]));
+            }
+            set {
+                this["EnableWorkLimitNotifications"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("0.75")]
+        public double WorkLimitWarningThreshold {
+            get {
+                return ((double)(this["WorkLimitWarningThreshold"]));
+            }
+            set {
+                this["WorkLimitWarningThreshold"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool PlaySoundOnLimitReached {
+            get {
+                return ((bool)(this["PlaySoundOnLimitReached"]));
+            }
+            set {
+                this["PlaySoundOnLimitReached"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool AutoPauseOnScreenLock {
+            get {
+                return ((bool)(this["AutoPauseOnScreenLock"]));
+            }
+            set {
+                this["AutoPauseOnScreenLock"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool AutoResumeOnScreenUnlock {
+            get {
+                return ((bool)(this["AutoResumeOnScreenUnlock"]));
+            }
+            set {
+                this["AutoResumeOnScreenUnlock"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("True")]
+        public bool ShowEndOfDaySummary {
+            get {
+                return ((bool)(this["ShowEndOfDaySummary"]));
+            }
+            set {
+                this["ShowEndOfDaySummary"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string LastDaySummaryShown {
+            get {
+                return ((string)(this["LastDaySummaryShown"]));
+            }
+            set {
+                this["LastDaySummaryShown"] = value;
+            }
+        }
     }
 }

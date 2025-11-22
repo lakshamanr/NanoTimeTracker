@@ -64,6 +64,13 @@ namespace NanoTimeTracker
         private Dialogs.TaskInput TaskDialog;
         private Hotkey TaskHotKey;
         private DatabaseManager _databaseManager;
+        private WorkLimitManager _workLimitManager;
+
+        //Work Limit Tracking
+        private DateTime? _pausedTaskStartTime;
+        private string _pausedTaskDescription;
+        private string _pausedTaskCategory;
+        private bool _pausedTaskBillable;
 
         #endregion
 
@@ -108,6 +115,12 @@ namespace NanoTimeTracker
 
             dateNavigator_LogFilter.DateValue = DateTime.Today;
 
+            _workLimitManager = new WorkLimitManager();
+            _workLimitManager.WarningThresholdReached += new EventHandler(WorkLimitManager_WarningThresholdReached);
+            _workLimitManager.WorkLimitReached += new EventHandler(WorkLimitManager_WorkLimitReached);
+            _workLimitManager.SessionLocked += new EventHandler(WorkLimitManager_SessionLocked);
+            _workLimitManager.SessionUnlocked += new EventHandler(WorkLimitManager_SessionUnlocked);
+
             UpdateControlDisplayConsistency(); //set initial display filter, etc (will be called again in updatestate)
             UpdateStateFromData(true);
 
@@ -145,7 +158,11 @@ namespace NanoTimeTracker
             if (e.Cancel)
                 _exiting = false;
             else
+            {
                 TaskHotKey.Dispose();
+                if (_workLimitManager != null)
+                    _workLimitManager.Dispose();
+            }
         }
 
         private void btn_Stop_Click(object sender, System.EventArgs e)
@@ -221,14 +238,12 @@ namespace NanoTimeTracker
 
         private void optionsToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            //TODO: IMPLEMENT OPTIONS FORM 
-
-            string messageText;
-            messageText = "Current LogFile Path: \u000D\u000A" + Properties.Settings.Default.LogFilePath;
-            messageText = messageText + "\u000D\u000A\u000D\u000A" + "To change these options, please use regedit (or something like that).";
-
-            MessageBox.Show(messageText, "LogFile Path", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
+            Dialogs.SettingsDialog settingsDialog = new Dialogs.SettingsDialog();
+            if (settingsDialog.ShowDialog() == DialogResult.OK)
+            {
+                UpdateStateFromData(false);
+            }
+            settingsDialog.Dispose();
         }
 
         private void dataGridView_TaskLogList_CellValueChanged(object sender, DataGridViewCellEventArgs e)
@@ -471,6 +486,87 @@ namespace NanoTimeTracker
         private void restoreToolStripMenuItem_Click(object sender, EventArgs e)
         {
             MessageBox.Show("Sorry, this isn't implemented yet!");
+        }
+
+        private void WorkLimitManager_WarningThresholdReached(object sender, EventArgs e)
+        {
+            double dailyLimit = Properties.Settings.Default.DailyWorkLimitHours;
+            double warningThreshold = Properties.Settings.Default.WorkLimitWarningThreshold;
+            double warningHours = dailyLimit * warningThreshold;
+
+            TimeSpan warningTime = TimeSpan.FromHours(warningHours);
+            TimeSpan remaining = TimeSpan.FromHours(dailyLimit - warningHours);
+
+            string message = string.Format("You've worked {0} today.\n\nYour daily limit is {1}.\n\nYou have {2} remaining.",
+                Utils.FormatTimeSpan(warningTime),
+                Utils.FormatTimeSpan(TimeSpan.FromHours(dailyLimit)),
+                Utils.FormatTimeSpan(remaining));
+
+            notifyIcon1.ShowBalloonTip(5000, "Work Limit Warning", message, ToolTipIcon.Warning);
+        }
+
+        private void WorkLimitManager_WorkLimitReached(object sender, EventArgs e)
+        {
+            double dailyLimit = Properties.Settings.Default.DailyWorkLimitHours;
+            TimeSpan limitTime = TimeSpan.FromHours(dailyLimit);
+
+            string message = string.Format("You've reached your daily work limit of {0}!\n\nConsider stopping work for today.",
+                Utils.FormatTimeSpan(limitTime));
+
+            if (Properties.Settings.Default.PlaySoundOnLimitReached)
+            {
+                System.Media.SystemSounds.Exclamation.Play();
+            }
+
+            MessageBox.Show(this, message, "Daily Work Limit Reached", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.DefaultDesktopOnly);
+        }
+
+        private void WorkLimitManager_SessionLocked(object sender, EventArgs e)
+        {
+            if (Properties.Settings.Default.AutoPauseOnScreenLock && _taskInProgress)
+            {
+                _pausedTaskStartTime = _taskInProgressStartTime;
+                _pausedTaskDescription = _taskInProgressDescription;
+                _pausedTaskCategory = _taskInProgressCategory;
+                _pausedTaskBillable = _taskInProgressTimeBillable;
+
+                _databaseManager.UpdateLogOpenTask(_taskInProgressStartTime, DateTime.Now,
+                    _taskInProgressDescription, _taskInProgressCategory, _taskInProgressTimeBillable);
+
+                UpdateStateFromData(false);
+            }
+        }
+
+        private void WorkLimitManager_SessionUnlocked(object sender, EventArgs e)
+        {
+            if (Properties.Settings.Default.AutoPauseOnScreenLock && _pausedTaskStartTime.HasValue)
+            {
+                if (Properties.Settings.Default.AutoResumeOnScreenUnlock)
+                {
+                    _databaseManager.StartLoggingTask(DateTime.Now, _pausedTaskDescription,
+                        _pausedTaskCategory, _pausedTaskBillable);
+                    _pausedTaskStartTime = null;
+                    UpdateStateFromData(false);
+                }
+                else
+                {
+                    DialogResult result = MessageBox.Show(this,
+                        string.Format("Your task '{0}' was paused when the screen locked.\n\nDo you want to resume it now?",
+                            _pausedTaskDescription),
+                        "Resume Task?",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question);
+
+                    if (result == DialogResult.Yes)
+                    {
+                        _databaseManager.StartLoggingTask(DateTime.Now, _pausedTaskDescription,
+                            _pausedTaskCategory, _pausedTaskBillable);
+                    }
+
+                    _pausedTaskStartTime = null;
+                    UpdateStateFromData(false);
+                }
+            }
         }
 
 
@@ -758,6 +854,31 @@ namespace NanoTimeTracker
             lbl_BillableThisMonthValue.Text = Utils.FormatTimeSpan(totalBillableTimeThisMonth);
             lbl_TotalThatDayValue.Text = Utils.FormatTimeSpan(totalTimeSelectedDay);
             lbl_BillableThatDayValue.Text = Utils.FormatTimeSpan(totalBillableTimeSelectedDay);
+
+            if (_workLimitManager != null)
+            {
+                double totalHoursToday = totalTimeToday.TotalHours;
+                _workLimitManager.CheckWorkLimit(totalHoursToday);
+
+                WorkLimitStatus status = _workLimitManager.GetWorkLimitStatus(totalHoursToday);
+
+                if (status == WorkLimitStatus.OverLimit)
+                {
+                    lbl_TimeTodayValue.ForeColor = System.Drawing.Color.Red;
+                    TimeSpan overtime = _workLimitManager.GetOvertimeHours(totalHoursToday);
+                    notifyIcon1.Text = string.Format("Time Logger - OVER LIMIT by {0}", Utils.FormatTimeSpan(overtime));
+                }
+                else if (status == WorkLimitStatus.Warning)
+                {
+                    lbl_TimeTodayValue.ForeColor = System.Drawing.Color.Orange;
+                    TimeSpan remaining = _workLimitManager.GetRemainingTime(totalHoursToday);
+                    notifyIcon1.Text = string.Format("Time Logger - {0} remaining", Utils.FormatTimeSpan(remaining));
+                }
+                else
+                {
+                    lbl_TimeTodayValue.ForeColor = System.Drawing.Color.Green;
+                }
+            }
         }
 
         private void MaintainDurationByDataGrid(int RowIndex)
@@ -788,6 +909,8 @@ namespace NanoTimeTracker
             string existingTaskDescription;
             string existingTaskCategory;
             bool existingTaskBillable;
+
+            bool wasTaskInProgress = _taskInProgress;
 
             if (_databaseManager.GetInProgressTaskDetails(out existingTaskStartTime, out existingTaskDescription, out existingTaskCategory, out existingTaskBillable))
             {
@@ -822,9 +945,36 @@ namespace NanoTimeTracker
                         dataGridView_TaskLogList.CurrentCell = dataGridView_TaskLogList.Rows[dataGridView_TaskLogList.Rows.Count - 1].Cells[0];
                 }
                 else
+                {
                     btn_Start.Focus();
+
+                    if (wasTaskInProgress && !_taskInProgress)
+                    {
+                        CheckShowDaySummary();
+                    }
+                }
             }
             UpdateStatusDisplay();
+        }
+
+        private void CheckShowDaySummary()
+        {
+            if (Properties.Settings.Default.ShowEndOfDaySummary)
+            {
+                string lastShown = Properties.Settings.Default.LastDaySummaryShown;
+                string todayString = DateTime.Today.ToString("yyyy-MM-dd");
+
+                if (lastShown != todayString)
+                {
+                    double dailyLimit = Properties.Settings.Default.DailyWorkLimitHours;
+                    Dialogs.DaySummaryDialog summaryDialog = new Dialogs.DaySummaryDialog(_todayTotalHours, dailyLimit);
+                    summaryDialog.ShowDialog();
+                    summaryDialog.Dispose();
+
+                    Properties.Settings.Default.LastDaySummaryShown = todayString;
+                    Properties.Settings.Default.Save();
+                }
+            }
         }
 
         #endregion

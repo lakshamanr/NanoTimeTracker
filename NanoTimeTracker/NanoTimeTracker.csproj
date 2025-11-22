@@ -95,9 +95,16 @@
     <Compile Include="Dialogs\DismissableConfirmationWindow.Designer.cs">
       <DependentUpon>DismissableConfirmationWindow.cs</DependentUpon>
     </Compile>
+    <Compile Include="Dialogs\DaySummaryDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Dialogs\SettingsDialog.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="FrameworkClassReplacements\MultilineAutoCompleteTextBox.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="WorkLimitManager.cs" />
     <Compile Include="Properties\Settings.cs" />
     <Compile Include="Icons\IconTypePlaceholder.cs" />
     <Compile Include="LogWindow.cs">
